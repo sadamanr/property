@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sadamanr@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 120 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidProperty(data) {
+      return data.keys().hasAll([
+        'title', 'transactionType', 'category', 'price', 'priceUnit',
+        'city', 'district', 'addressLabel', 'bedrooms', 'bathrooms',
+        'landArea', 'buildingArea', 'certificate', 'description',
+        'imageUrl', 'amenities', 'status', 'published', 'featured',
+        'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'transactionType', 'category', 'price', 'priceUnit',
+        'city', 'district', 'addressLabel', 'bedrooms', 'bathrooms',
+        'landArea', 'buildingArea', 'certificate', 'description',
+        'imageUrl', 'amenities', 'status', 'published', 'featured',
+        'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidString(data.title, 4, 140) &&
+      data.transactionType in ['Dijual', 'Disewa'] &&
+      data.category in ['Rumah', 'Apartemen', 'Vila', 'Komersial'] &&
+      data.price is number && data.price > 0 && data.price <= 10000000000000 &&
+      data.priceUnit in ['Total', 'Per Tahun', 'Per Bulan'] &&
+      isValidString(data.city, 2, 60) &&
+      isValidString(data.district, 2, 80) &&
+      isValidString(data.addressLabel, 3, 160) &&
+      data.bedrooms is number && data.bedrooms >= 0 && data.bedrooms <= 100 &&
+      data.bathrooms is number && data.bathrooms >= 0 && data.bathrooms <= 100 &&
+      data.landArea is number && data.landArea >= 0 && data.landArea <= 1000000 &&
+      data.buildingArea is number && data.buildingArea >= 1 && data.buildingArea <= 1000000 &&
+      data.certificate in ['SHM', 'HGB', 'Strata Title', 'PPJB'] &&
+      isValidString(data.description, 10, 2000) &&
+      isValidString(data.imageUrl, 1, 500) &&
+      data.amenities is list && data.amenities.size() <= 10 &&
+      (data.amenities.size() == 0 || (data.amenities[0] is string && data.amenities[0].size() >= 1 && data.amenities[0].size() <= 60)) &&
+      data.status in ['Tersedia', 'Terjual', 'Disewa'] &&
+      data.published is bool &&
+      data.featured is bool &&
+      isValidId(data.ownerId) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+        'propertyId', 'propertyTitle', 'senderName', 'senderEmail',
+        'senderPhone', 'visitDate', 'message', 'status',
+        'adminNotes', 'userId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'propertyId', 'propertyTitle', 'senderName', 'senderEmail',
+        'senderPhone', 'visitDate', 'message', 'status',
+        'adminNotes', 'userId', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.propertyId) &&
+      isValidString(data.propertyTitle, 2, 140) &&
+      isValidString(data.senderName, 2, 80) &&
+      isValidEmail(data.senderEmail) &&
+      isValidString(data.senderPhone, 6, 24) &&
+      data.visitDate is string && data.visitDate.size() <= 20 &&
+      isValidString(data.message, 5, 1000) &&
+      data.status in ['Baru', 'Diproses', 'Terjadwal', 'Selesai'] &&
+      data.adminNotes is string && data.adminNotes.size() <= 500 &&
+      data.userId is string && data.userId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt']) &&
+      isValidEmail(data.email) &&
+      isValidString(data.displayName, 1, 80) &&
+      data.role == 'admin' &&
+      data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Properties catalog: published listings are publicly browsable; drafts and mutations require admin
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isBootstrapAdmin();
+
+      allow create: if isValidId(propertyId) &&
+        isAdmin() &&
+        isValidProperty(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(propertyId) &&
+        isAdmin() &&
+        isValidProperty(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'transactionType', 'category', 'price', 'priceUnit',
+          'city', 'district', 'addressLabel', 'bedrooms', 'bathrooms',
+          'landArea', 'buildingArea', 'certificate', 'description',
+          'imageUrl', 'amenities', 'status', 'published', 'featured',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(propertyId) && isAdmin();
+    }
+
+    // Inquiries: visitor viewing requests containing PII
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid && existing().userId != '')
+      );
+      allow list: if isBootstrapAdmin() || (
+        isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        resource.data.userId != ''
+      );
+
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().status == 'Baru' &&
+        incoming().adminNotes == '' &&
+        (
+          (!isSignedIn() && incoming().userId == '') ||
+          (isVerifiedUser() && incoming().userId == request.auth.uid)
+        ) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+
+      allow update: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        isAdmin() &&
+        incoming().propertyId == existing().propertyId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'visitDate', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // Admin roster
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isBootstrapAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isBootstrapAdmin();
+
+      allow create: if isValidId(adminId) &&
+        isBootstrapAdmin() &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(adminId) &&
+        isBootstrapAdmin() &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName']);
+
+      allow delete: if isValidId(adminId) && isBootstrapAdmin() && adminId != request.auth.uid;
+    }
+  }
+}

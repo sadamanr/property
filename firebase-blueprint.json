@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "Property": {
+      "title": "Property",
+      "description": "A real estate property listing managed by administrators and browsed by visitors.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140,
+          "description": "Listing headline."
+        },
+        "transactionType": {
+          "type": "string",
+          "enum": ["Dijual", "Disewa"],
+          "description": "Sale or rental transaction type."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Rumah", "Apartemen", "Vila", "Komersial"],
+          "description": "Property architectural category."
+        },
+        "price": {
+          "type": "number",
+          "description": "Price in Indonesian Rupiah (IDR)."
+        },
+        "priceUnit": {
+          "type": "string",
+          "enum": ["Total", "Per Tahun", "Per Bulan"],
+          "description": "Billing cadence for sale or rent."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "City name."
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "District or neighborhood."
+        },
+        "addressLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Public neighborhood or street area label."
+        },
+        "bedrooms": {
+          "type": "number",
+          "description": "Number of bedrooms."
+        },
+        "bathrooms": {
+          "type": "number",
+          "description": "Number of bathrooms."
+        },
+        "landArea": {
+          "type": "number",
+          "description": "Land area in square meters."
+        },
+        "buildingArea": {
+          "type": "number",
+          "description": "Building area in square meters."
+        },
+        "certificate": {
+          "type": "string",
+          "enum": ["SHM", "HGB", "Strata Title", "PPJB"],
+          "description": "Legal ownership certificate type."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Detailed architectural description."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Primary listing image path or URL."
+        },
+        "amenities": {
+          "type": "array",
+          "description": "Up to 10 key property amenities."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Tersedia", "Terjual", "Disewa"],
+          "description": "Availability status of the listing."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the listing is publicly visible in the catalog."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the listing is highlighted as featured."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who created the listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "transactionType",
+        "category",
+        "price",
+        "priceUnit",
+        "city",
+        "district",
+        "addressLabel",
+        "bedrooms",
+        "bathrooms",
+        "landArea",
+        "buildingArea",
+        "certificate",
+        "description",
+        "imageUrl",
+        "amenities",
+        "status",
+        "published",
+        "featured",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "A property viewing request or consultation inquiry submitted by a prospective buyer or tenant.",
+      "type": "object",
+      "properties": {
+        "propertyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced property document ID."
+        },
+        "propertyTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Snapshot title of the property."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Full name of the visitor."
+        },
+        "senderEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Contact email of the visitor."
+        },
+        "senderPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "description": "Phone or WhatsApp number of the visitor."
+        },
+        "visitDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Requested visit date (YYYY-MM-DD) or empty string."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000,
+          "description": "Visitor inquiry message."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Baru", "Diproses", "Terjadwal", "Selesai"],
+          "description": "Workflow status of the inquiry."
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Internal follow-up notes managed by admin."
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Authenticated user UID if signed in, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "propertyId",
+        "propertyTitle",
+        "senderName",
+        "senderEmail",
+        "senderPhone",
+        "visitDate",
+        "message",
+        "status",
+        "adminNotes",
+        "userId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Administrator role record granting management privileges.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Verified administrator email."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Administrator display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Role identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "displayName", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Property listings catalog. Published properties are publicly readable; writes require admin privileges."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Customer inquiries and viewing requests containing visitor PII. Readable and updatable only by admins (or creator for their own inquiry)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted administrator roster keyed by Firebase Auth UID."
+    }
+  }
+}
